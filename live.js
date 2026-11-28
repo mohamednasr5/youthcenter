@@ -65,7 +65,7 @@
     const out = [];
     Object.entries(S.bookings || {}).forEach(([date, day]) => {
       Object.entries(day || {}).forEach(([id, b]) => {
-        if (!b || b.status !== "confirmed") return;          // الملغي والمعلّق لا يُعرضان
+        if (!b || b.status === "cancelled") return;       // نستبعد الملغي فقط؛ المعلّق يظهر في بطاقة الحجز التالي
         const st = parseTime(b.startTime); if (!st) return;
         const start = cairoEpoch(date, st.h, st.mi);
         let dur = Number(b.durationMinutes);
@@ -86,7 +86,7 @@
   function pitchNow() {
     if (!S.loaded.bookings && !Object.keys(S.bookings).length) return skeleton;
     const t = now(), list = normalizedBookings();
-    const live = list.find(x => t >= x.start && t < x.end);
+    const live = list.find(x => x.b.status === "confirmed" && t >= x.start && t < x.end);
     if (!live) return `<div class="lv-status idle"><i></i> الملعب متاح الآن</div>` + empty("🏟️", "لا توجد مباراة جارية حالياً");
     return `<div class="lv-status live"><i></i> مباشر الآن</div>
       ${vs(live.names)}
@@ -100,7 +100,7 @@
     const t = now();
     const nxt = normalizedBookings().find(x => x.start > t);
     if (!nxt) return empty("⏭️", "لا توجد حجوزات قادمة حالياً") + `<a class="lv-btn ghost" href="pitch-booking/index.html">احجز موعدك ←</a>`;
-    return `${vs(nxt.names)}
+    return `<div class="lv-status ${nxt.b.status === "confirmed" ? "live" : "idle"}"><i></i>${nxt.b.status === "confirmed" ? "حجز مؤكد" : "طلب حجز بانتظار التأكيد"}</div>${vs(nxt.names)}
       <div class="lv-times"><div><small>اليوم</small><b>${dayLabel(nxt.start)}</b></div><div><small>البداية</small><b>${time12(nxt.start)}</b></div><div><small>ينتهي</small><b>${time12(nxt.end)}</b></div></div>
       <div class="lv-count" data-until="${nxt.start}"><small>يبدأ بعد</small><b class="lv-num">${untilText(nxt.start - t)}</b></div>`;
   }
