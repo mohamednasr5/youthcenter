@@ -502,14 +502,8 @@ async function renderPlayers(players = []) {
     return true;
   });
 
-  // لا نعرض إلا الصور التي تم تحميلها فعلياً.
-  images = (await Promise.all(images.map(item => new Promise(resolve => {
-    const image = new Image();
-    image.onload = () => resolve(item);
-    image.onerror = () => resolve(null);
-    image.src = item.src;
-  })))).filter(Boolean);
-
+  // لا ننتظر اكتمال تحميل كل الصور قبل بناء المعرض؛
+  // الصور البطيئة أو غير المتاحة لا يجب أن تُبقي رسالة التجهيز ظاهرة إلى الأبد.
   if (!images.length) {
     track.innerHTML = '<p class="players-empty">لا توجد صور لاعبين متاحة للعرض حالياً.</p>';
     const counter = document.getElementById("players-carousel-counter");
@@ -532,6 +526,16 @@ async function renderPlayers(players = []) {
       </button>`;
   });
   track.innerHTML = slides.join("");
+  // استبدال الصورة المعطوبة بصورة افتراضية بدلاً من تعطيل المعرض كله.
+  track.querySelectorAll(".players-carousel-slide img").forEach(image => {
+    image.addEventListener("error", () => {
+      if (!image.dataset.fallbackApplied) {
+        image.dataset.fallbackApplied = "true";
+        image.src = "./images/player-avatar.svg";
+        image.alt = "صورة لاعب الأكاديمية";
+      }
+    }, { once: true });
+  });
   playersCarouselIndex = 0;
   const dots = document.getElementById("players-carousel-dots");
   if (dots) dots.innerHTML = "";
