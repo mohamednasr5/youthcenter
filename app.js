@@ -37,28 +37,52 @@
     $(".hero-emblem .emblem-logo").src = D.meta.logo;
   }
 
-  // ===== NEWS TICKER: continuous, never-empty loop =====
+  // ===== NEWS TICKER: خبر واحد يتبدل عمودياً مثل شريط البرق =====
   const DEFAULT_TICKER_NEWS = [
     { icon: "🏆", text: "مركز شباب الأحمدية يرحب بأبنائه وزواره ويتمنى للجميع دوام التوفيق" },
     { icon: "⚽", text: "تابعوا أخبار الأنشطة والبطولات الرياضية وأكاديميات المركز أولاً بأول" },
     { icon: "🥋", text: "أكاديميات المركز تستقبل البراعم والناشئين وفق المواعيد المعلنة" },
     { icon: "🏟️", text: "يمكنكم متابعة مواعيد وحجوزات الملعب الخماسي من خلال منصة المركز" }
   ];
-  function getTickerNews() {
+  let tickerItems = [];
+  let tickerIndex = 0;
+  let tickerTimer = null;
+
+  function paintTickerItem(index) {
+    const content = $("#tContent");
+    if (!content || !tickerItems.length) return;
+    const item = tickerItems[index % tickerItems.length];
+    content.innerHTML = `<span class="t-item" aria-live="polite"><span class="ico">${esc(item.icon || "📰")}</span><span>${esc(item.text)}</span></span>`;
+    const node = content.firstElementChild;
+    requestAnimationFrame(() => node && node.classList.add("is-visible"));
+  }
+
+  function startTickerRotation() {
+    clearTimeout(tickerTimer);
+    if (!tickerItems.length) return;
+    paintTickerItem(tickerIndex);
+    const rotate = () => {
+      const content = $("#tContent");
+      const current = content && content.firstElementChild;
+      if (current) {
+        current.classList.remove("is-visible");
+        current.classList.add("is-leaving");
+      }
+      tickerTimer = setTimeout(() => {
+        tickerIndex = (tickerIndex + 1) % tickerItems.length;
+        paintTickerItem(tickerIndex);
+        tickerTimer = setTimeout(rotate, 4200);
+      }, 520);
+    };
+    tickerTimer = setTimeout(rotate, 4200);
+  }
+
+  function renderNews() {
     const source = Array.isArray(D.news) ? D.news : [];
     const valid = source.filter(n => n && typeof n.text === "string" && n.text.trim());
-    return valid.length ? valid : DEFAULT_TICKER_NEWS;
-  }
-  function renderNews() {
-    const c = $("#tContent");
-    if (!c) return;
-    const items = getTickerNews().map(n =>
-      `<span class="t-item"><span class="ico">${esc(n.icon || "📰")}</span><span>${esc(n.text)}</span><span class="sep">◆</span></span>`).join("");
-    // مجموعتان متطابقتان تماماً حتى يبدأ التكرار من دون فراغ أو قفزة.
-    c.innerHTML = `<span class="t-group">${items}</span><span class="t-group" aria-hidden="true">${items}</span>`;
-    c.classList.remove("ticker-running");
-    void c.offsetWidth;
-    c.classList.add("ticker-running");
+    tickerItems = valid.length ? valid : DEFAULT_TICKER_NEWS;
+    tickerIndex = 0;
+    startTickerRotation();
   }
 
   // ===== ANNOUNCEMENT =====
@@ -775,22 +799,13 @@
       }, { passive: true });
     }
   }
-  // ===== TICKER: نفس الشريط المتصل على الكمبيوتر والهاتف =====
+  // تهيئة الشريط العمودي؛ التوقيت موحد على الكمبيوتر والهاتف.
   function initTicker() {
     const ticker = document.querySelector(".ticker");
-    const content = $("#tContent");
-    if (!ticker || !content) return;
-    // لا نوقف الحركة عند المرور أو اللمس؛ الشريط يستمر بالدوران دائماً.
+    if (!ticker) return;
     ticker.style.cursor = "default";
     ticker.classList.remove("paused");
-    content.classList.add("ticker-running");
-    document.addEventListener("visibilitychange", () => {
-      if (!document.hidden) {
-        content.classList.remove("ticker-running");
-        void content.offsetWidth;
-        content.classList.add("ticker-running");
-      }
-    });
+    if (tickerItems.length) startTickerRotation();
   }
 
   function renderContent() {
