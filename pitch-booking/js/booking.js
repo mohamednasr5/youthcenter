@@ -1,6 +1,6 @@
 /**
  * booking.js - Booking Logic & Atomic Submission
- * Handles booking modal, pricing calculation, customer submission, and atomic concurrency checks.
+ * Handles booking modal, pricing calculation, customer submission, and public availability conflict checks.
  */
 
 import { 
@@ -285,11 +285,10 @@ async function handleBookingSubmit(e) {
       updatedAt: Date.now()
     };
 
-    // افحص الحجوزات الحالية ثم اكتب السجل الجديد في مساره الفردي.
-    // مهم: قواعد RTDB تسمح للزائر بإنشاء /bookings/{date}/{id} فقط،
-    // ولا تمنحه الكتابة على عقدة اليوم كاملة؛ لذلك transaction على dateBookingsRef
-    // كانت تتعارض مع قواعد الأمان وتُرفض حتى لو كان الحجز الجديد مسموحاً.
-    const currentSnapshot = await get(dateBookingsRef);
+    // افحص التعارض من فهرس التوفر العام الآمن؛ لا تقرأ bookings الخاصة
+    // لأنها تحتوي أرقام الهواتف والملاحظات ومقصورة على حسابات الإدارة.
+    // ثم اكتب سجل العميل الكامل في مساره الفردي المسموح بطلب pending جديد.
+    const currentSnapshot = await get(dbRefs.availability(date));
     const latestBookings = currentSnapshot.val() || {};
     const conflict = findBookingConflict(startMinutes, endMinutes, latestBookings);
     if (conflict) {
