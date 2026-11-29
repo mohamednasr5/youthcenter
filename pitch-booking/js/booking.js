@@ -5,8 +5,9 @@
 
 import { 
   dbRefs, 
-  push, 
-  runTransaction 
+  push,
+  get,
+  set 
 } from './firebase-config.js';
 import { syncAvailability } from './availability.js';
 import { 
@@ -284,27 +285,20 @@ async function handleBookingSubmit(e) {
       updatedAt: Date.now()
     };
 
-    // ذرّي فعلاً: فحص التعارض والإدراج داخل معاملة واحدة على عقدة اليوم.
-    // لو طلبان متزامنان حجزا نفس الموعد، تُعاد المعاملة على أحدث بيانات وينجح واحد فقط.
-    let latestConflict = null;
-    const transaction = await runTransaction(dateBookingsRef, (current) => {
-      const latestBookings = current || {};
-      latestConflict = findBookingConflict(startMinutes, endMinutes, latestBookings);
-      if (latestConflict) return; // إجهاض المعاملة
-      latestBookings[newBookingRef.key] = bookingData;
-      return latestBookings;
-    });
-
-    if (!transaction.committed) {
+    // افحص الحجوزات الحالية ثم اكتب السجل الجديد في مساره الفردي.
+    // مهم: قواعد RTDB تسمح للزائر بإنشاء /bookings/{date}/{id} فقط،
+    // ولا تمنحه الكتابة على عقدة اليوم كاملة؛ لذلك transaction على dateBookingsRef
+    // كانت تتعارض مع قواعد الأمان وتُرفض حتى لو كان الحجز الجديد مسموحاً.
+    const currentSnapshot = await get(dateBookingsRef);
+    const latestBookings = currentSnapshot.val() || {};
+    const conflict = findBookingConflict(startMinutes, endMinutes, latestBookings);
+    if (conflict) {
       soundFX.playError();
-      showToast(latestConflict ? describeBookingConflict(latestConflict) : 'تعذر تسجيل الحجز، حاول مرة أخرى.', 'error');
-      if (submitBtn) {
-        submitBtn.disabled = false;
-        submitBtn.textContent = originalText;
-      }
+      showToast(describeBookingConflict(conflict), 'error');
+      if (submitBtn) { submitBtn.disabled = false; submitBtn.textContent = originalText; }
       return;
     }
-
+    await set(newBookingRef, bookingData);
     // انشر النسخة العامة المصغّرة (بدون هاتف العميل أو ملاحظاته)
     await syncAvailability(date, newBookingRef.key, bookingData);
 
