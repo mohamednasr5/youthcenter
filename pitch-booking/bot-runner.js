@@ -7,6 +7,7 @@
  */
 
 const https = require('https');
+const crypto = require('crypto');
 
 const BOT_TOKEN = process.env.TELEGRAM_BOT_TOKEN;
 const RUN_DURATION_MS = Number(process.env.BOT_RUNNER_DURATION_MS || 240000);
@@ -38,9 +39,15 @@ console.log('----------------------------------------------------');
 
 
 /**
- * Generic HTTPS JSON Request Helper
+ * Firebase service-account authentication for private booking data.
+ * Uses the existing FIREBASE_SERVICE_ACCOUNT_JSON GitHub Actions secret.
  */
-function request(url, options = {}, postData = null) {
+const SERVICE_ACCOUNT_RAW = process.env.FIREBASE_SERVICE_ACCOUNT_JSON;
+let firebaseAccessToken = '';
+let firebaseTokenExpiry = 0;
+let firebaseTokenPromise = null;
+
+function rawRequest(url, options = {}, postData = null) {
   return new Promise((resolve, reject) => {
     const parsedUrl = new URL(url);
     const reqOptions = {
@@ -48,36 +55,80 @@ function request(url, options = {}, postData = null) {
       port: parsedUrl.port || 443,
       path: parsedUrl.pathname + parsedUrl.search,
       method: options.method || 'GET',
-      headers: {
-        'Content-Type': 'application/json',
-        ...(options.headers || {})
-      }
+      headers: { 'Content-Type': 'application/json', ...(options.headers || {}) }
     };
-
     const req = https.request(reqOptions, (res) => {
       let body = '';
       res.on('data', chunk => body += chunk);
       res.on('end', () => {
-        try {
-          const parsed = JSON.parse(body);
-          resolve(parsed);
-        } catch (e) {
-          resolve(body);
-        }
+        try { resolve(JSON.parse(body)); } catch (e) { resolve(body); }
       });
     });
-
     req.on('error', reject);
-    req.setTimeout(35000, () => {
-      req.abort();
-      reject(new Error('Request timeout'));
-    });
-
-    if (postData) {
-      req.write(typeof postData === 'string' ? postData : JSON.stringify(postData));
-    }
+    req.setTimeout(35000, () => { req.destroy(new Error('Request timeout')); });
+    if (postData) req.write(typeof postData === 'string' ? postData : JSON.stringify(postData));
     req.end();
   });
+}
+
+function base64url(value) {
+  return Buffer.from(value).toString('base64').replace(/=/g, '').replace(/\\+/g, '-').replace(/\\//g, '_');
+}
+
+async function getFirebaseAccessToken() {
+  if (firebaseAccessToken && Date.now() < firebaseTokenExpiry - 60000) return firebaseAccessToken;
+  if (firebaseTokenPromise) return firebaseTokenPromise;
+  firebaseTokenPromise = (async () => {
+    if (!SERVICE_ACCOUNT_RAW) throw new Error('Missing FIREBASE_SERVICE_ACCOUNT_JSON GitHub Actions secret.');
+    const serviceAccount = JSON.parse(SERVICE_ACCOUNT_RAW);
+    if (serviceAccount.project_id !== 'academia-e6d7b' || !serviceAccount.client_email || !serviceAccount.private_key) {
+      throw new Error('FIREBASE_SERVICE_ACCOUNT_JSON is invalid or belongs to another Firebase project.');
+    }
+    const nowSeconds = Math.floor(Date.now() / 1000);
+    const header = base64url(JSON.stringify({ alg: 'RS256', typ: 'JWT' }));
+    const claims = base64url(JSON.stringify({
+      iss: serviceAccount.client_email,
+      scope: 'https://www.googleapis.com/auth/firebase.database https://www.googleapis.com/auth/userinfo.email',
+      aud: 'https://oauth2.googleapis.com/token',
+      iat: nowSeconds,
+      exp: nowSeconds + 3600
+    }));
+    const unsigned = header + '.' + claims;
+    const signer = crypto.createSign('RSA-SHA256');
+    signer.update(unsigned);
+    signer.end();
+    const assertion = unsigned + '.' + signer.sign(serviceAccount.private_key, 'base64url');
+    const form = new URLSearchParams({
+      grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer',
+      assertion
+    }).toString();
+    const tokenResult = await rawRequest('https://oauth2.googleapis.com/token', {
+      method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }
+    }, form);
+    if (!tokenResult || !tokenResult.access_token) {
+      throw new Error('Firebase OAuth token exchange failed: ' + JSON.stringify(tokenResult));
+    }
+    firebaseAccessToken = tokenResult.access_token;
+    firebaseTokenExpiry = Date.now() + Number(tokenResult.expires_in || 3600) * 1000;
+    console.log('[Firebase] Authenticated service account for project academia-e6d7b.');
+    return firebaseAccessToken;
+  })();
+  try { return await firebaseTokenPromise; }
+  finally { firebaseTokenPromise = null; }
+}
+
+/**
+ * JSON request helper. Firebase Realtime Database calls are authenticated;
+ * Telegram Bot API calls remain unauthenticated as required by Telegram.
+ */
+async function request(url, options = {}, postData = null) {
+  const parsed = new URL(url);
+  if (parsed.hostname.endsWith('firebaseio.com')) {
+    const token = await getFirebaseAccessToken();
+    parsed.searchParams.set('auth', token);
+    url = parsed.toString();
+  }
+  return rawRequest(url, options, postData);
 }
 
 /**
