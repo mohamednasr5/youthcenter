@@ -19,16 +19,22 @@ export { availabilityFromBooking };
  * لا يرمي أخطاء: فشل المزامنة يُسجَّل فقط حتى لا يُفشل عملية الحجز نفسها.
  */
 export async function syncAvailability(date, bookingId, booking) {
-  try {
-    const itemRef = dbRefs.availabilityItem(date, bookingId);
-    if (!booking) {
-      await remove(itemRef);
-    } else {
-      await set(itemRef, availabilityFromBooking(booking, bookingId));
+  const itemRef = dbRefs.availabilityItem(date, bookingId);
+  let lastError = null;
+  for (let attempt = 1; attempt <= 2; attempt++) {
+    try {
+      if (!booking) await remove(itemRef);
+      else await set(itemRef, availabilityFromBooking(booking, bookingId));
+      return true;
+    } catch (error) {
+      lastError = error;
+      console.error(`[availability] sync attempt ${attempt} failed for ${bookingId}`, error);
     }
-  } catch (error) {
-    console.warn('[availability] تعذرت مزامنة النسخة العامة للحجز', bookingId, error);
   }
+  console.error('[availability] Public homepage record was NOT synchronized:', {
+    date, bookingId, code: lastError?.code, message: lastError?.message
+  });
+  return false;
 }
 
 /**
