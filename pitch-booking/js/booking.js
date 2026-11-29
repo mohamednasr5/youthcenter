@@ -300,7 +300,10 @@ async function handleBookingSubmit(e) {
     }
     await set(newBookingRef, bookingData);
     // انشر النسخة العامة المصغّرة (بدون هاتف العميل أو ملاحظاته)
-    await syncAvailability(date, newBookingRef.key, bookingData);
+    const publicSynced = await syncAvailability(date, newBookingRef.key, bookingData);
+    if (!publicSynced) {
+      console.error('[booking] Booking saved privately, but homepage availability sync failed.', { date, bookingId: newBookingRef.key });
+    }
 
     // Celebration audio-visual effects
     soundFX.playWhistle();
@@ -309,7 +312,7 @@ async function handleBookingSubmit(e) {
     // Close modal & notify
     document.getElementById('bookingModal').classList.remove('active');
     document.getElementById('bookingForm').reset();
-    showToast('تم إرسال طلب الحجز بنجاح! في انتظار موافقة إدارة الملعب.', 'success');
+    showToast(publicSynced ? 'تم إرسال طلب الحجز بنجاح! في انتظار موافقة إدارة الملعب.' : 'تم تسجيل طلبك، لكن تعذر تحديث عرض الصفحة الرئيسية. أبلغ الإدارة للمراجعة.', publicSynced ? 'success' : 'warning');
 
   } catch (error) {
     console.error('Booking submission error:', error);
