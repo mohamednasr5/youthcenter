@@ -37,7 +37,7 @@
     $(".hero-emblem .emblem-logo").src = D.meta.logo;
   }
 
-  // ===== NEWS TICKER: خبر واحد يتبدل عمودياً مثل شريط البرق =====
+  // ===== NEWS TICKER: شريط أفقي متصل يتحرك إلى اليمين ويكرر الأخبار بلا توقف =====
   const DEFAULT_TICKER_NEWS = [
     { icon: "🏆", text: "مركز شباب الأحمدية يرحب بأبنائه وزواره ويتمنى للجميع دوام التوفيق" },
     { icon: "⚽", text: "تابعوا أخبار الأنشطة والبطولات الرياضية وأكاديميات المركز أولاً بأول" },
@@ -45,44 +45,20 @@
     { icon: "🏟️", text: "يمكنكم متابعة مواعيد وحجوزات الملعب الخماسي من خلال منصة المركز" }
   ];
   let tickerItems = [];
-  let tickerIndex = 0;
-  let tickerTimer = null;
-
-  function paintTickerItem(index) {
-    const content = $("#tContent");
-    if (!content || !tickerItems.length) return;
-    const item = tickerItems[index % tickerItems.length];
-    content.innerHTML = `<span class="t-item" aria-live="polite"><span class="ico">${esc(item.icon || "📰")}</span><span>${esc(item.text)}</span></span>`;
-    const node = content.firstElementChild;
-    requestAnimationFrame(() => node && node.classList.add("is-visible"));
-  }
-
-  function startTickerRotation() {
-    clearTimeout(tickerTimer);
-    if (!tickerItems.length) return;
-    paintTickerItem(tickerIndex);
-    const rotate = () => {
-      const content = $("#tContent");
-      const current = content && content.firstElementChild;
-      if (current) {
-        current.classList.remove("is-visible");
-        current.classList.add("is-leaving");
-      }
-      tickerTimer = setTimeout(() => {
-        tickerIndex = (tickerIndex + 1) % tickerItems.length;
-        paintTickerItem(tickerIndex);
-        tickerTimer = setTimeout(rotate, 4200);
-      }, 520);
-    };
-    tickerTimer = setTimeout(rotate, 4200);
-  }
 
   function renderNews() {
     const source = Array.isArray(D.news) ? D.news : [];
     const valid = source.filter(n => n && typeof n.text === "string" && n.text.trim());
     tickerItems = valid.length ? valid : DEFAULT_TICKER_NEWS;
-    tickerIndex = 0;
-    startTickerRotation();
+    const content = $("#tContent");
+    if (!content) return;
+    const itemsHTML = tickerItems.map(item =>
+      `<span class="t-item"><span class="ico" aria-hidden="true">${esc(item.icon || "📰")}</span><span>${esc(item.text)}</span></span>`
+    ).join("");
+    content.innerHTML = `<div class="t-group">${itemsHTML}</div><div class="t-group" aria-hidden="true">${itemsHTML}</div>`;
+    const totalChars = tickerItems.reduce((sum, item) => sum + item.text.length, 0);
+    content.style.setProperty("--ticker-duration", `${Math.max(28, Math.min(90, 24 + totalChars * 0.12))}s`);
+    content.classList.add("ticker-running");
   }
 
   // ===== ANNOUNCEMENT =====
