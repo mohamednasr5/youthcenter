@@ -775,13 +775,10 @@
       }, { passive: true });
     }
   }
-  // تهيئة الشريط العمودي؛ التوقيت موحد على الكمبيوتر والهاتف.
+  // تهيئة شريط الأخبار الأفقي؛ الحركة مستمرة عبر CSS على جميع الشاشات.
   function initTicker() {
     const ticker = document.querySelector(".ticker");
-    if (!ticker) return;
-    ticker.style.cursor = "default";
-    ticker.classList.remove("paused");
-    if (tickerItems.length) startTickerRotation();
+    if (ticker) ticker.style.cursor = "default";
   }
 
   function renderContent() {
