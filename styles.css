@@ -93,30 +93,30 @@ img{max-width:100%;display:block}
   .h-actions .btn-ghost{display:none}
 }
 
-/* NEWS TICKER — vertical breaking-news rotation on desktop and mobile */
+/* NEWS TICKER — continuous right-moving horizontal marquee on desktop and mobile */
 .ticker{background:linear-gradient(90deg,rgba(245,158,11,.14),rgba(16,185,129,.1));border-top:1px solid var(--border);border-bottom:1px solid var(--border);overflow:hidden;position:relative}
 .ticker .t-inner{display:flex;align-items:stretch;max-width:var(--maxw);margin:0 auto;min-height:58px}
 .ticker .t-label{flex-shrink:0;display:flex;align-items:center;gap:8px;padding:11px 18px;background:linear-gradient(135deg,var(--gold),#d97706);color:#1a1206;font-weight:900;font-size:.82rem;letter-spacing:.3px;position:relative;z-index:2}
 .ticker .t-label .ldot{width:8px;height:8px;border-radius:50%;background:#1a1206;animation:blink 1.2s infinite}
 .ticker .t-track{position:relative;flex:1 1 0%;min-width:0;height:58px;overflow:hidden;display:flex;align-items:center;padding:0 18px;mask-image:linear-gradient(90deg,transparent,#000 3%,#000 97%,transparent)}
-.ticker .t-content{position:relative;width:100%;height:100%;min-width:0;display:flex;align-items:center;justify-content:flex-start;direction:rtl;overflow:hidden}
-.ticker .t-item{position:absolute;inset:0;display:flex;align-items:center;gap:11px;padding:0 12px;font-weight:700;font-size:.9rem;line-height:1.5;color:var(--txt);white-space:normal;overflow:hidden;opacity:0;transform:translateY(110%);transition:transform .48s cubic-bezier(.22,.75,.25,1),opacity .38s ease}
-.ticker .t-item.is-visible{opacity:1;transform:translateY(0)}
-.ticker .t-item.is-leaving{opacity:0;transform:translateY(-110%)}
+.ticker .t-content{display:flex;align-items:center;width:max-content;min-width:max-content;height:100%;direction:rtl;will-change:transform;animation:ticker-move-right var(--ticker-duration,40s) linear infinite}
+.ticker .t-content.ticker-running{animation-play-state:running}
+.ticker .t-group{display:flex;flex:0 0 auto;align-items:center;gap:44px;padding-inline-end:44px;white-space:nowrap}
+.ticker .t-item{position:static;display:inline-flex;flex:0 0 auto;align-items:center;gap:10px;padding:0;font-weight:700;font-size:.9rem;line-height:1.5;color:var(--txt);white-space:nowrap;opacity:1;transform:none}
 .ticker .t-item .ico{flex:0 0 auto;color:var(--emerald-2);font-size:1.15rem}
 .ticker .t-flash{display:none!important}
+@keyframes ticker-move-right{from{transform:translateX(-50%)}to{transform:translateX(0)}}
 @media(max-width:640px){
   .ticker .t-inner{min-height:50px}
   .ticker .t-label{font-size:.72rem;padding:8px 11px;background:linear-gradient(135deg,#ef4444,#b91c1c);color:#fff;letter-spacing:0;gap:6px}
   .ticker .t-label .ldot{background:#fff;box-shadow:0 0 8px rgba(255,255,255,.85)}
   .ticker .t-track{height:50px;padding:0 8px}
-  .ticker .t-item{font-size:.78rem;gap:7px;padding:0 5px}
+  .ticker .t-group{gap:28px;padding-inline-end:28px}
+  .ticker .t-item{font-size:.78rem;gap:7px}
   .ticker .t-item .ico{font-size:1rem}
 }
 @media(prefers-reduced-motion:reduce){
-  .ticker .t-item{transition:none}
-  .ticker .t-item.is-visible{opacity:1;transform:none}
-  .ticker .t-item.is-leaving{opacity:0;transform:none}
+  .ticker .t-content,.ticker .t-content.ticker-running{animation:ticker-move-right var(--ticker-duration,40s) linear infinite!important;animation-play-state:running!important;animation-iteration-count:infinite!important}
 }
 
 /* HERO */
@@ -450,14 +450,6 @@ img{max-width:100%;display:block}
 /* ============ REDUCED MOTION (إمكانية الوصول والسلاسة) ============ */
 @media (prefers-reduced-motion: reduce){
   *,*::before,*::after{animation-duration:.001ms!important;animation-iteration-count:1!important;transition-duration:.001ms!important;scroll-behavior:auto!important}
-  /* شريط الأخبار استثناء مقصود: يجب أن يظل متحركاً ومتكرراً بلا نهاية */
-  .ticker .t-content,
-  .ticker .t-content.ticker-running{
-    animation:scrollTicker 30s linear infinite!important;
-    animation-play-state:running!important;
-    animation-iteration-count:infinite!important;
-    animation-fill-mode:both!important;
-  }
   .hero-emblem .ring,.hero-emblem .od1,.hero-emblem .od2,.hero-emblem .emblem-logo{animation:none!important}
 }
 
